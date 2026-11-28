@@ -32,3 +32,7 @@ npm run test:e2e    # tarayıcı testleri (Playwright gerekir)
 - `index.html`, `style.css` — arayüz
 - `js/generator.js` — tohumlu RNG, bulmaca üretici, tek çözüm denetleyen çözücü
 - `js/game.js` — oyun mantığı, etkileşim, kayıt
+
+## Yayın
+`main` branch'ine her push'ta GitHub Actions testleri çalıştırır ve oyunu GitHub Pages'e yükler:
+https://bpullu.github.io/crown-grid/
