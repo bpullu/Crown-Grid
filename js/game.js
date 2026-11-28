@@ -67,6 +67,7 @@
     startedAt = null;
     history = [];
     hintReadyAt = 0;
+    $('hintMsg').hidden = true;
     clearTimeout(nextTimer);
     nextTimer = null;
     $('winOverlay').hidden = true;
@@ -240,25 +241,81 @@
     if (solved || Date.now() < hintReadyAt) return;
     hintReadyAt = Date.now() + HINT_COOLDOWN;
     updateHintBtn();
-    const n = puzzle.size, sol = puzzle.solution;
-    const isSol = (i) => sol[Math.floor(i / n)] === i % n;
+    const h = findHint();
+    if (!h) return;
     pushHistory();
     hints++;
-    // Önce yanlış taçları kaldır, sonra doğru bir taç yerleştir.
-    let target = marks.findIndex((m, i) => m === QUEEN && !isSol(i));
-    if (target >= 0) {
-      marks[target] = EMPTY;
-    } else {
-      const rows = [...Array(n).keys()].filter(r => marks[r * n + sol[r]] !== QUEEN);
-      if (!rows.length) return;
-      const r = rows[Math.floor(Math.random() * rows.length)];
-      target = r * n + sol[r];
-      marks[target] = QUEEN;
-    }
+    marks[h.cell] = h.set;
     afterChange();
-    const el = cells[target];
-    el.classList.remove('hint'); void el.offsetWidth; el.classList.add('hint');
+    showHint(h);
   };
+
+  // Tahtanın durumuna göre en yararlı ipucunu bul:
+  // 1) yanlış taç, 2) taç olması gereken yere konmuş ✕,
+  // 3) taç için tek yeri kalmış satır/sütun/bölge, 4) en dar bölgenin tacı.
+  function findHint() {
+    const n = puzzle.size, sol = puzzle.solution, reg = puzzle.regions;
+    const isSol = (i) => sol[Math.floor(i / n)] === i % n;
+    const rowOf = (i) => Math.floor(i / n), colOf = (i) => i % n;
+
+    const wrongQueen = marks.findIndex((m, i) => m === QUEEN && !isSol(i));
+    if (wrongQueen >= 0) {
+      return { cell: wrongQueen, set: EMPTY, group: [wrongQueen],
+        text: 'Bu taç yanlış yerdeydi, kaldırdım. Bu hücreye taç gelemez.' };
+    }
+    const wrongMark = marks.findIndex((m, i) => m === MARK && isSol(i));
+    if (wrongMark >= 0) {
+      return { cell: wrongMark, set: QUEEN, group: [wrongMark],
+        text: 'Bu hücreye ✕ koymuştun ama taç buraya gelmeli.' };
+    }
+
+    // Mevcut (doğru) taçların etkilemediği, ✕ konmamış boş hücreler aday.
+    const queens = [];
+    marks.forEach((m, i) => { if (m === QUEEN) queens.push(i); });
+    const blocked = (i) => queens.some(q => rowOf(q) === rowOf(i) || colOf(q) === colOf(i) || reg[q] === reg[i]
+      || (Math.abs(rowOf(q) - rowOf(i)) <= 1 && Math.abs(colOf(q) - colOf(i)) <= 1));
+    const isCandidate = (i) => marks[i] === EMPTY && !blocked(i);
+
+    const groups = [];
+    for (let k = 0; k < n; k++) {
+      groups.push({ name: 'bölgede', cells: [...Array(n * n).keys()].filter(i => reg[i] === k) });
+      groups.push({ name: 'satırda', cells: [...Array(n).keys()].map(c => k * n + c) });
+      groups.push({ name: 'sütunda', cells: [...Array(n).keys()].map(r => r * n + k) });
+    }
+    const open = groups
+      .filter(g => !g.cells.some(i => marks[i] === QUEEN))
+      .map(g => ({ ...g, cand: g.cells.filter(isCandidate), target: g.cells.find(isSol) }));
+    if (!open.length) return null;
+
+    const forced = open.filter(g => g.cand.length === 1);
+    if (forced.length) {
+      const g = forced[Math.floor(Math.random() * forced.length)];
+      return { cell: g.target, set: QUEEN, group: g.cells,
+        text: `Bu ${g.name} taç için tek bir yer kalmıştı.` };
+    }
+    // Zorunlu hamle yoksa: aday sayısı en az olan bölgeyi seç (eşitlikte rastgele).
+    const regs = open.filter(g => g.name === 'bölgede');
+    const pool = regs.length ? regs : open;
+    const min = Math.min(...pool.map(g => g.cand.length || Infinity));
+    const best = pool.filter(g => (g.cand.length || Infinity) === min);
+    const g = best[Math.floor(Math.random() * best.length)];
+    return { cell: g.target, set: QUEEN, group: g.cells,
+      text: `Bu ${g.name} tacın yeri burası.` };
+  }
+
+  let hintMsgTimer = null;
+  function showHint(h) {
+    for (const i of h.group) {
+      const el = cells[i];
+      el.classList.remove('hint', 'hint-area'); void el.offsetWidth;
+      el.classList.add(i === h.cell ? 'hint' : 'hint-area');
+    }
+    const msg = $('hintMsg');
+    msg.textContent = '💡 ' + h.text;
+    msg.hidden = false;
+    clearTimeout(hintMsgTimer);
+    hintMsgTimer = setTimeout(() => { msg.hidden = true; }, 6000);
+  }
 
   function updateHintBtn() {
     const btn = $('hintBtn');

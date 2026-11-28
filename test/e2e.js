@@ -41,6 +41,8 @@ const out = process.argv[2] || path.join(__dirname, 'shots');
   // İpucu bekleme süresi: buton devre dışı ve geri sayım gösterir
   assert(await page.isDisabled('#hintBtn'), 'ipucu sonrası buton beklemeli');
   assert(/\d+ sn/.test(await page.textContent('#hintBtn')), 'geri sayım görünmeli');
+  assert(await page.isVisible('#hintMsg'), 'ipucu açıklaması görünmeli');
+  assert((await page.textContent('#hintMsg')).length > 5);
   // Çift dokunuş zoom'u kapalı
   assert.strictEqual(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction), 'manipulation');
   await page.uncheck('#autoX');

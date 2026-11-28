@@ -98,6 +98,10 @@ select { background: var(--surface); border: 1px solid var(--thin); border-radiu
 }
 .cell.bad svg { color: var(--danger); }
 .cell.hint { animation: hint 0.9s ease-in-out 2; }
+.cell.hint-area { animation: hint-area 0.9s ease-in-out 2; }
+@keyframes hint-area { 50% { filter: brightness(1.18); } }
+.hint-msg { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--accent); font-size: 0.92rem; animation: fade 0.25s; }
+.hint-msg[hidden] { display: none; }
 .board.solved .cell svg { animation: bounce 0.6s ease-out both; }
 
 @keyframes pop { from { transform: scale(0.4); } to { transform: scale(1); } }
