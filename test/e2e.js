@@ -65,6 +65,16 @@ const out = process.argv[2] || path.join(__dirname, 'shots');
   assert(!(await page.isDisabled('#hintBtn')), 'yeni bulmacada ipucu hazır');
   console.log('Otomatik yeni bulmaca:', await page.textContent('#puzzleLabel'));
 
+  // Çözülmüş günün bulmacasına geri dönünce takılı kalmamalı: yeni bulmaca kartı görünmeli
+  await page.click('.mode[data-mode="daily"]');
+  assert(await page.isVisible('#winOverlay'), 'çözülmüş bulmacada kart görünmeli');
+  await page.reload();
+  await page.click('.mode[data-mode="daily"]');
+  assert(await page.isVisible('#winOverlay'), 'yenilemeden sonra da kart görünmeli');
+  await page.click('#winNew');
+  assert(await page.isHidden('#winOverlay'));
+  assert((await page.textContent('#puzzleLabel')).startsWith('Serbest'));
+
   // Serbest mod + koyu tema
   await page.selectOption('#sizeSelect', '10');
   await page.click('#themeBtn');
