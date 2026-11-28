@@ -37,7 +37,7 @@
     const sizes = [7, 8, 8, 9];
     const size = sizes[(t.num * 2654435761 >>> 0) % sizes.length];
     const p = CrownGen.generate(size, t.num);
-    p.id = 'daily-' + t.num;
+    p.id = `daily-v${CrownGen.VERSION}-${t.num}`;
     p.label = `${t.d} ${MONTHS[t.m]} · ${size}×${size}`;
     startPuzzle(p);
   }
@@ -50,7 +50,7 @@
       store.set('cg:free', cur);
     }
     const p = CrownGen.generate(cur.size, cur.seed);
-    p.id = `free-${cur.size}-${cur.seed}`;
+    p.id = `free-v${CrownGen.VERSION}-${cur.size}-${cur.seed}`;
     p.label = `Serbest · ${cur.size}×${cur.size}`;
     startPuzzle(p);
   }

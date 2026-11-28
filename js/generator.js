@@ -41,8 +41,14 @@
     return cols;
   }
 
+  // En küçük bölge boyutu: tek hücreli (ya da çok küçük) bölgeler bulmacayı fazla kolaylaştırır.
+  function minRegionSize(n) { return n <= 5 ? 2 : 3; }
+
   // Kraliçe hücrelerinden başlayarak bölgeleri rastgele büyüt.
+  // Önce her bölge en küçük boyuta ulaşır, sonra ağırlıklı rastgele büyüme sürer.
   function growRegions(n, queens, rnd) {
+    const minSize = minRegionSize(n);
+    const size = new Array(n).fill(1);
     const regions = new Array(n * n).fill(-1);
     const frontier = [];
     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -50,7 +56,7 @@
     const weight = [];
     for (let r = 0; r < n; r++) {
       regions[r * n + queens[r]] = r;
-      weight[r] = 0.25 + rnd() * 1.5;
+      weight[r] = 0.4 + rnd() * 1.4;
     }
     const pushNeighbors = (idx, reg) => {
       const r = Math.floor(idx / n), c = idx % n;
@@ -65,11 +71,13 @@
     let remaining = n * n - n;
     while (remaining > 0) {
       // Ağırlıklı rastgele seçim
+      // En küçük boyuta ulaşmamış bölgeler öncelikli büyür.
+      const w = (reg) => (size[reg] < minSize ? 1000 : weight[reg]);
       let total = 0;
-      for (const f of frontier) total += weight[f[1]];
+      for (const f of frontier) total += w(f[1]);
       let pick = rnd() * total, k = 0;
       for (; k < frontier.length - 1; k++) {
-        pick -= weight[frontier[k][1]];
+        pick -= w(frontier[k][1]);
         if (pick <= 0) break;
       }
       const [idx, reg] = frontier[k];
@@ -77,6 +85,7 @@
       frontier.pop();
       if (regions[idx] !== -1) continue;
       regions[idx] = reg;
+      size[reg]++;
       remaining--;
       pushNeighbors(idx, reg);
     }
@@ -84,26 +93,33 @@
   }
 
   // Çözüm sayısını say (limit'e ulaşınca dur). Çözümleri sütun dizisi olarak döndürür.
+  // Satır satır ilerler; sütun ve bölge kullanımını bit maskesiyle tutar. Son satırı
+  // geride kalmış ama hâlâ tacı olmayan bir bölge varsa o dal hemen kesilir.
   function solve(n, regions, limit = 2) {
     const solutions = [];
-    const colUsed = new Array(n).fill(false);
-    const regUsed = new Array(n).fill(false);
     const cols = new Array(n);
-    function rec(r) {
-      if (solutions.length >= limit) return;
+    const lastRow = new Array(n).fill(-1);
+    for (let i = 0; i < n * n; i++) lastRow[regions[i]] = Math.floor(i / n);
+    // mustBefore[r]: r. satıra gelmeden tacı konmuş olması gereken bölgeler
+    const mustBefore = new Array(n + 1).fill(0);
+    for (let r = 0; r <= n; r++) {
+      for (let k = 0; k < n; k++) if (lastRow[k] < r) mustBefore[r] |= 1 << k;
+    }
+    function rec(r, colMask, regMask, prev) {
+      if ((regMask & mustBefore[r]) !== mustBefore[r]) return;
       if (r === n) { solutions.push(cols.slice()); return; }
+      const base = r * n;
       for (let c = 0; c < n; c++) {
-        if (colUsed[c]) continue;
-        const reg = regions[r * n + c];
-        if (regUsed[reg]) continue;
-        if (r > 0 && Math.abs(cols[r - 1] - c) <= 1) continue;
-        colUsed[c] = regUsed[reg] = true; cols[r] = c;
-        rec(r + 1);
-        colUsed[c] = regUsed[reg] = false;
+        if (colMask & (1 << c)) continue;
+        if (prev >= 0 && (c === prev || c === prev - 1 || c === prev + 1)) continue;
+        const rb = 1 << regions[base + c];
+        if (regMask & rb) continue;
+        cols[r] = c;
+        rec(r + 1, colMask | (1 << c), regMask | rb, c);
         if (solutions.length >= limit) return;
       }
     }
-    rec(0);
+    rec(0, 0, 0, -1);
     return solutions;
   }
 
@@ -130,6 +146,10 @@
     for (let attempt = 0; attempt < 500; attempt++) {
       const queens = randomQueens(n, rnd);
       const regions = growRegions(n, queens, rnd);
+      const minSize = minRegionSize(n);
+      const sizes = new Array(n).fill(0);
+      regions.forEach(r => sizes[r]++);
+      if (Math.min(...sizes) < minSize) continue;   // bir bölge sıkışıp büyüyemediyse yeniden dene
       const queenCells = new Set(queens.map((c, r) => r * n + c));
       // Çok çözümlüyse sınır hücrelerini komşu bölgeye kaydırarak düzeltmeye çalış.
       for (let step = 0; step < n * n * 3; step++) {
@@ -159,8 +179,11 @@
             if (nreg !== regions[t]) neigh.push(nreg);
           }
           if (!neigh.length) continue;
+          if (sizes[regions[t]] - 1 < minSize) continue;   // bölgeyi en küçük boyutun altına düşürme
           if (!isConnected(n, regions, regions[t], t)) continue;
-          regions[t] = neigh[Math.floor(rnd() * neigh.length)];
+          const to = neigh[Math.floor(rnd() * neigh.length)];
+          sizes[regions[t]]--; sizes[to]++;
+          regions[t] = to;
           moved = true;
           break;
         }
@@ -170,7 +193,9 @@
     throw new Error('Bulmaca üretilemedi');
   }
 
-  const api = { generate, solve, mulberry32 };
+  // Üretici değiştiğinde artır: aynı tohum farklı bulmaca verir, eski kayıtlar karışmasın.
+  const VERSION = 2;
+  const api = { generate, solve, mulberry32, minRegionSize, VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CrownGen = api;
 })(typeof window !== 'undefined' ? window : globalThis);
