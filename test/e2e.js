@@ -38,6 +38,11 @@ const out = process.argv[2] || path.join(__dirname, 'shots');
   await page.check('#autoX');
   await page.click('#hintBtn');
   await page.screenshot({ path: path.join(out, 'autox.png') });
+  // İpucu bekleme süresi: buton devre dışı ve geri sayım gösterir
+  assert(await page.isDisabled('#hintBtn'), 'ipucu sonrası buton beklemeli');
+  assert(/\d+ sn/.test(await page.textContent('#hintBtn')), 'geri sayım görünmeli');
+  // Çift dokunuş zoom'u kapalı
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction), 'manipulation');
   await page.uncheck('#autoX');
   await page.click('#clearBtn');
 
@@ -53,8 +58,14 @@ const out = process.argv[2] || path.join(__dirname, 'shots');
   console.log('Kazanma:', label, '-', await page.textContent('#winText'));
   await page.screenshot({ path: path.join(out, 'win.png') });
 
+  // Çözdükten sonra otomatik olarak yeni (serbest) bulmaca açılmalı, ipucu yeniden hazır olmalı
+  await page.waitForFunction(() => document.querySelector('#puzzleLabel').textContent.startsWith('Serbest'), null, { timeout: 6000 });
+  assert(await page.isHidden('#winOverlay'));
+  assert.strictEqual(await page.$$eval('.cell', c => c.length), n * n, 'aynı boyutta yeni bulmaca');
+  assert(!(await page.isDisabled('#hintBtn')), 'yeni bulmacada ipucu hazır');
+  console.log('Otomatik yeni bulmaca:', await page.textContent('#puzzleLabel'));
+
   // Serbest mod + koyu tema
-  await page.click('#winNew');
   await page.selectOption('#sizeSelect', '10');
   await page.click('#themeBtn');
   await page.screenshot({ path: path.join(out, 'free-dark.png') });

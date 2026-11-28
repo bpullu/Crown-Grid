@@ -21,6 +21,10 @@
   let startedAt = null;     // çalışıyorsa zaman damgası
   let cells = [];
   let autoX = store.get('cg:autoX', false);
+  const HINT_COOLDOWN = 15000;   // ipuçları arası bekleme (ms)
+  const NEXT_DELAY = 3;          // çözdükten sonra yeni bulmacaya geçiş (sn)
+  let hintReadyAt = 0;
+  let nextTimer = null;
 
   // ---------- Bulmaca seçimi ----------
   function todayKey() {
@@ -62,6 +66,9 @@
     hints = saved ? saved.hints || 0 : 0;
     startedAt = null;
     history = [];
+    hintReadyAt = 0;
+    clearTimeout(nextTimer);
+    nextTimer = null;
     $('winOverlay').hidden = true;
     $('puzzleLabel').textContent = p.label;
     buildBoard();
@@ -209,6 +216,7 @@
     drag = null;
   }
   boardEl.addEventListener('pointerup', endDrag);
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
   boardEl.addEventListener('pointercancel', () => { drag = null; });
 
   $('undoBtn').onclick = () => {
@@ -223,7 +231,9 @@
     afterChange();
   };
   $('hintBtn').onclick = () => {
-    if (solved) return;
+    if (solved || Date.now() < hintReadyAt) return;
+    hintReadyAt = Date.now() + HINT_COOLDOWN;
+    updateHintBtn();
     const n = puzzle.size, sol = puzzle.solution;
     const isSol = (i) => sol[Math.floor(i / n)] === i % n;
     pushHistory();
@@ -244,6 +254,15 @@
     el.classList.remove('hint'); void el.offsetWidth; el.classList.add('hint');
   };
 
+  function updateHintBtn() {
+    const btn = $('hintBtn');
+    const left = Math.ceil((hintReadyAt - Date.now()) / 1000);
+    const wait = left > 0 && !solved;
+    btn.disabled = wait;
+    const text = wait ? `💡 ${left} sn` : '💡 İpucu';
+    if (btn.textContent !== text) btn.textContent = text;
+  }
+
   // ---------- Kazanma ----------
   function win() {
     stopTimer();
@@ -257,15 +276,27 @@
     if (hints) text += ` · ${hints} ipucu`;
     if (isRecord) text += ' · Yeni rekor! 🎉';
     $('winText').textContent = text;
-    $('winNew').textContent = mode === 'daily' ? 'Serbest moda geç' : 'Yeni bulmaca';
-    setTimeout(() => { if (solved) $('winOverlay').hidden = false; }, 700);
     updateBest();
+    saveProgress();
+    // Kutlama animasyonundan sonra kartı göster ve geri sayımla yeni bulmacaya geç.
+    let left = NEXT_DELAY;
+    const tick = () => {
+      $('winNext').textContent = `Yeni bulmaca ${left} sn içinde açılıyor…`;
+      if (left-- <= 0) nextPuzzle();
+      else nextTimer = setTimeout(tick, 1000);
+    };
+    nextTimer = setTimeout(() => { $('winOverlay').hidden = false; tick(); }, 700);
   }
-  $('winClose').onclick = () => { $('winOverlay').hidden = true; };
-  $('winNew').onclick = () => {
-    if (mode === 'daily') setMode('free');
-    else loadFree(true);
-  };
+  function nextPuzzle() {
+    clearTimeout(nextTimer);
+    nextTimer = null;
+    const size = String(puzzle.size);
+    if ([...$('sizeSelect').options].some(o => o.value === size)) $('sizeSelect').value = size;
+    store.set('cg:size', $('sizeSelect').value);
+    if (mode === 'daily') { mode = 'free'; setModeUI(); store.set('cg:mode', 'free'); }
+    loadFree(true);
+  }
+  $('winNew').onclick = nextPuzzle;
 
   // ---------- Zamanlayıcı ----------
   function now() { return elapsed + (startedAt ? Date.now() - startedAt : 0); }
@@ -275,7 +306,7 @@
     const s = Math.floor(ms / 1000);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
-  function updateTimer() { $('timer').textContent = fmt(now()); }
+  function updateTimer() { $('timer').textContent = fmt(now()); updateHintBtn(); }
   setInterval(updateTimer, 250);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { stopTimer(); saveProgress(); }
@@ -294,11 +325,14 @@
   }
 
   // ---------- Mod, tema, ayarlar ----------
+  function setModeUI() {
+    document.querySelectorAll('.mode').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    $('freeControls').hidden = mode !== 'free';
+  }
   function setMode(m) {
     mode = m;
     store.set('cg:mode', m);
-    document.querySelectorAll('.mode').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
-    $('freeControls').hidden = m !== 'free';
+    setModeUI();
     stopTimer();
     if (m === 'daily') loadDaily(); else loadFree(false);
   }
