@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Crown Grid</title>
+  <meta name="description" content="Her satıra, sütuna ve renk bölgesine bir taç yerleştir.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1 class="logo"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#crown"/></svg>Crown Grid</h1>
+      <button id="themeBtn" class="icon-btn" title="Temayı değiştir" aria-label="Temayı değiştir">◐</button>
+    </header>
+
+    <nav class="modes" role="tablist">
+      <button class="mode active" data-mode="daily" role="tab">Günün Bulmacası</button>
+      <button class="mode" data-mode="free" role="tab">Serbest</button>
+    </nav>
+
+    <section class="bar">
+      <div class="info">
+        <span id="puzzleLabel" class="label"></span>
+        <span id="timer" class="timer">0:00</span>
+      </div>
+      <div id="freeControls" class="free-controls" hidden>
+        <select id="sizeSelect" aria-label="Boyut">
+          <option value="5">5×5 · Kolay</option>
+          <option value="6">6×6 · Kolay</option>
+          <option value="7">7×7 · Orta</option>
+          <option value="8" selected>8×8 · Orta</option>
+          <option value="9">9×9 · Zor</option>
+          <option value="10">10×10 · Uzman</option>
+        </select>
+        <button id="newBtn" class="btn small">Yeni</button>
+      </div>
+    </section>
+
+    <div class="board-wrap">
+      <div id="board" class="board" aria-label="Oyun tahtası"></div>
+      <div id="winOverlay" class="win" hidden>
+        <div class="win-card">
+          <svg class="win-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#crown"/></svg>
+          <h2>Çözdün!</h2>
+          <p id="winText"></p>
+          <div class="win-actions">
+            <button id="winNew" class="btn">Yeni bulmaca</button>
+            <button id="winClose" class="btn ghost">Tahtayı gör</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="actions">
+      <button id="undoBtn" class="btn ghost">↶ Geri al</button>
+      <button id="clearBtn" class="btn ghost">Temizle</button>
+      <button id="hintBtn" class="btn ghost">💡 İpucu</button>
+    </section>
+
+    <label class="toggle">
+      <input type="checkbox" id="autoX">
+      <span>Otomatik ✕ (kraliçenin etkilediği hücreleri işaretle)</span>
+    </label>
+
+    <details class="rules" open>
+      <summary>Nasıl oynanır?</summary>
+      <ul>
+        <li>Her <b>satıra</b>, her <b>sütuna</b> ve her <b>renk bölgesine</b> tam bir taç koy.</li>
+        <li>İki taç birbirine <b>değemez</b> — çaprazlar dahil.</li>
+        <li>Bir kez dokun: <b>✕</b> işareti. İki kez: <b>taç</b>. Üçüncü dokunuş temizler.</li>
+        <li>Basılı tutup sürükleyerek birçok hücreye hızlıca ✕ koyabilirsin.</li>
+      </ul>
+      <p id="bestLine" class="best"></p>
+    </details>
+  </main>
+
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="crown" viewBox="0 0 24 24">
+      <path d="M3 8.5l4.2 3.6L12 5l4.8 7.1L21 8.5l-1.8 9.5H4.8L3 8.5z" fill="currentColor"/>
+      <rect x="4.6" y="19" width="14.8" height="2.2" rx="1" fill="currentColor"/>
+      <circle cx="3" cy="7.6" r="1.5" fill="currentColor"/>
+      <circle cx="12" cy="4" r="1.5" fill="currentColor"/>
+      <circle cx="21" cy="7.6" r="1.5" fill="currentColor"/>
+    </symbol>
+  </svg>
+
+  <script src="js/generator.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
