@@ -76,6 +76,12 @@
     if (!solved && marks.some(m => m !== EMPTY)) startTimer();
     updateTimer();
     updateBest();
+    // Daha önce çözülmüş bir bulmaca açıldıysa takılı kalmasın: yeni bulmaca kartını göster.
+    if (solved) {
+      $('winText').textContent = `Bu bulmacayı çözdün · Süre: ${fmt(elapsed)}`;
+      $('winNext').textContent = '';
+      $('winOverlay').hidden = false;
+    }
   }
 
   // ---------- Tahta ----------

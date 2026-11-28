@@ -31,6 +31,11 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html style.css js _site/
+          # Önbellek kırma: her yayında CSS/JS adreslerine sürüm ekle,
+          # böylece tarayıcı yeni HTML ile eski JS'i karıştırmaz.
+          v="${GITHUB_SHA::8}"
+          sed -i -E "s#(href|src)=\"(style\.css|js/[a-z]+\.js)\"#\1=\"\2?v=$v\"#g" _site/index.html
+          grep -c "?v=$v" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
