@@ -67,6 +67,8 @@
     startedAt = null;
     history = [];
     hintReadyAt = 0;
+    activeHint = null;
+    lastHintKind = null;
     $('hintMsg').hidden = true;
     clearTimeout(nextTimer);
     nextTimer = null;
@@ -158,6 +160,16 @@
       el.classList.toggle('conflict-area', info.area.has(i));
       el.classList.toggle('bad', info.bad.has(i));
     });
+    // İpucu vurguları
+    if (activeHint && activeHint.targets.every(t => targetDone(t, info))) clearHint();
+    const pending = new Map();
+    if (activeHint) for (const t of activeHint.targets) if (!targetDone(t, info)) pending.set(t.i, t.want);
+    const area = new Set(activeHint ? activeHint.area : []);
+    cells.forEach((el, i) => {
+      el.classList.toggle('hint-area', area.has(i));
+      el.classList.toggle('hint-target', pending.has(i));
+      if (pending.has(i)) el.dataset.hint = pending.get(i); else delete el.dataset.hint;
+    });
     return info;
   }
 
@@ -235,87 +247,145 @@
     if (solved || marks.every(m => m === EMPTY)) return;
     pushHistory();
     marks.fill(EMPTY);
+    clearHint();
     afterChange();
   };
+  // ---------- İpucu ----------
+  // İpucu tahtayı değiştirmez: ne yapılacağını vurgular ve nedenini açıklar,
+  // uygulamak oyuncuya kalır. Vurgu, istenen hamleler yapılınca kendiliğinden kalkar.
+  let activeHint = null;   // { kind, targets: [{ i, want }], area: [], text }
+  let lastHintKind = null;
+
   $('hintBtn').onclick = () => {
     if (solved || Date.now() < hintReadyAt) return;
-    hintReadyAt = Date.now() + HINT_COOLDOWN;
-    updateHintBtn();
     const h = findHint();
     if (!h) return;
-    pushHistory();
+    hintReadyAt = Date.now() + HINT_COOLDOWN;
+    updateHintBtn();
     hints++;
-    marks[h.cell] = h.set;
-    afterChange();
-    showHint(h);
+    lastHintKind = h.kind;
+    activeHint = h;
+    $('hintMsg').textContent = '💡 ' + h.text;
+    $('hintMsg').hidden = false;
+    for (const t of h.targets) { const el = cells[t.i]; el.classList.remove('hint-target'); void el.offsetWidth; }
+    render();
+    saveProgress();
   };
 
-  // Tahtanın durumuna göre en yararlı ipucunu bul:
-  // 1) yanlış taç, 2) taç olması gereken yere konmuş ✕,
-  // 3) taç için tek yeri kalmış satır/sütun/bölge, 4) en dar bölgenin tacı.
+  function clearHint() {
+    activeHint = null;
+    $('hintMsg').hidden = true;
+  }
+
+  // Hedef hücre istenen duruma geldi mi?
+  function targetDone(t, info) {
+    const d = displayed(t.i, info);
+    if (t.want === 'x') return d === MARK;
+    if (t.want === 'q') return marks[t.i] === QUEEN;
+    if (t.want === 'remove') return marks[t.i] !== QUEEN;
+    if (t.want === 'clear') return marks[t.i] !== MARK;
+    return true;
+  }
+
   function findHint() {
     const n = puzzle.size, sol = puzzle.solution, reg = puzzle.regions;
-    const isSol = (i) => sol[Math.floor(i / n)] === i % n;
-    const rowOf = (i) => Math.floor(i / n), colOf = (i) => i % n;
+    const info = analyze();
+    const R = (i) => Math.floor(i / n), C = (i) => i % n;
+    const isSol = (i) => sol[R(i)] === C(i);
+    const all = [...Array(n * n).keys()];
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const attacks = (a, b) => R(a) === R(b) || C(a) === C(b) || reg[a] === reg[b]
+      || (Math.abs(R(a) - R(b)) <= 1 && Math.abs(C(a) - C(b)) <= 1);
 
-    const wrongQueen = marks.findIndex((m, i) => m === QUEEN && !isSol(i));
-    if (wrongQueen >= 0) {
-      return { cell: wrongQueen, set: EMPTY, group: [wrongQueen],
-        text: 'Bu taç yanlış yerdeydi, kaldırdım. Bu hücreye taç gelemez.' };
+    // 1) Hatalar: yanlış taç, yanlış ✕
+    const wrongQ = all.filter(i => marks[i] === QUEEN && !isSol(i));
+    if (wrongQ.length) {
+      const i = wrongQ[0];
+      return { kind: 'fix', targets: [{ i, want: 'remove' }], area: [],
+        text: info.bad.has(i)
+          ? 'Çerçeveli taç başka bir taçla çakışıyor ve doğru yerde değil. Onu kaldır.'
+          : 'Çerçeveli taç yanlış yerde: burada kalırsa bulmaca çözülemez. Onu kaldır.' };
     }
-    const wrongMark = marks.findIndex((m, i) => m === MARK && isSol(i));
-    if (wrongMark >= 0) {
-      return { cell: wrongMark, set: QUEEN, group: [wrongMark],
-        text: 'Bu hücreye ✕ koymuştun ama taç buraya gelmeli.' };
+    const wrongX = all.filter(i => marks[i] === MARK && isSol(i));
+    if (wrongX.length) {
+      return { kind: 'fix', targets: [{ i: wrongX[0], want: 'clear' }], area: [],
+        text: 'Çerçeveli hücredeki ✕ hatalı. Onu kaldır.' };
     }
 
-    // Mevcut (doğru) taçların etkilemediği, ✕ konmamış boş hücreler aday.
-    const queens = [];
-    marks.forEach((m, i) => { if (m === QUEEN) queens.push(i); });
-    const blocked = (i) => queens.some(q => rowOf(q) === rowOf(i) || colOf(q) === colOf(i) || reg[q] === reg[i]
-      || (Math.abs(rowOf(q) - rowOf(i)) <= 1 && Math.abs(colOf(q) - colOf(i)) <= 1));
-    const isCandidate = (i) => marks[i] === EMPTY && !blocked(i);
-
+    // Aday: boş, ✕ yok ve hiçbir tacın etkisinde değil.
+    const cand = (i) => marks[i] === EMPTY && !info.attacked.has(i);
     const groups = [];
     for (let k = 0; k < n; k++) {
-      groups.push({ name: 'bölgede', cells: [...Array(n * n).keys()].filter(i => reg[i] === k) });
-      groups.push({ name: 'satırda', cells: [...Array(n).keys()].map(c => k * n + c) });
-      groups.push({ name: 'sütunda', cells: [...Array(n).keys()].map(r => r * n + k) });
+      groups.push({ type: 'region', label: 'vurgulanan bölgede', cells: all.filter(i => reg[i] === k) });
+      groups.push({ type: 'row', label: `vurgulanan ${k + 1}. satırda`, cells: [...Array(n).keys()].map(c => k * n + c) });
+      groups.push({ type: 'col', label: `vurgulanan ${k + 1}. sütunda`, cells: [...Array(n).keys()].map(r => r * n + k) });
     }
-    const open = groups
-      .filter(g => !g.cells.some(i => marks[i] === QUEEN))
-      .map(g => ({ ...g, cand: g.cells.filter(isCandidate), target: g.cells.find(isSol) }));
+    const open = groups.filter(g => !g.cells.some(i => marks[i] === QUEEN))
+      .map(g => ({ ...g, cand: g.cells.filter(cand) }));
     if (!open.length) return null;
 
-    const forced = open.filter(g => g.cand.length === 1);
-    if (forced.length) {
-      const g = forced[Math.floor(Math.random() * forced.length)];
-      return { cell: g.target, set: QUEEN, group: g.cells,
-        text: `Bu ${g.name} taç için tek bir yer kalmıştı.` };
+    // 2) Zorunlu taç: tek adayı kalmış grup
+    const forced = open.filter(g => g.cand.length === 1).map(g => ({
+      kind: 'q', targets: [{ i: g.cand[0], want: 'q' }], area: g.cells,
+      text: `${cap(g.label)} taç için tek bir yer kaldı: çerçeveli hücreye taç koy.` }));
+
+    // 3) ✕ çıkarımları
+    const smart = [];
+    const byRow = (cs) => [...new Set(cs.map(R))], byCol = (cs) => [...new Set(cs.map(C))];
+    for (const g of open) {
+      if (g.cand.length < 2) continue;
+      if (g.type === 'region') {
+        // Bölgenin tüm adayları tek satırda/sütunda → o satırın/sütunun bölge dışındaki adayları ✕
+        const rs = byRow(g.cand), cs = byCol(g.cand);
+        if (rs.length === 1) {
+          const t = all.filter(i => R(i) === rs[0] && reg[i] !== reg[g.cells[0]] && cand(i));
+          if (t.length) smart.push({ kind: 'x', targets: t.map(i => ({ i, want: 'x' })), area: g.cells,
+            text: `Vurgulanan bölgenin tacı yalnızca ${rs[0] + 1}. satırda olabilir. Bu satırın tacı da o bölgeden gelecek, yani satırdaki çerçeveli hücrelere taç gelemez: onlara ✕ koy.` });
+        }
+        if (cs.length === 1) {
+          const t = all.filter(i => C(i) === cs[0] && reg[i] !== reg[g.cells[0]] && cand(i));
+          if (t.length) smart.push({ kind: 'x', targets: t.map(i => ({ i, want: 'x' })), area: g.cells,
+            text: `Vurgulanan bölgenin tacı yalnızca ${cs[0] + 1}. sütunda olabilir. Bu sütunun tacı da o bölgeden gelecek, yani sütundaki çerçeveli hücrelere taç gelemez: onlara ✕ koy.` });
+        }
+      } else {
+        // Satırın/sütunun tüm adayları tek bölgede → bölgenin diğer adayları ✕
+        const rgs = [...new Set(g.cand.map(i => reg[i]))];
+        if (rgs.length === 1) {
+          const t = all.filter(i => reg[i] === rgs[0] && !g.cells.includes(i) && cand(i));
+          const name = g.type === 'row' ? 'satırın' : 'sütunun';
+          if (t.length) smart.push({ kind: 'x', targets: t.map(i => ({ i, want: 'x' })), area: g.cells,
+            text: `Vurgulanan ${name} tacı yalnızca tek bir renk bölgesinde olabilir. O bölgenin tacı da buradan gelecek, yani bölgenin çerçeveli hücrelerine taç gelemez: onlara ✕ koy.` });
+        }
+      }
+      // Bu hücreye taç konursa grubun tüm adaylarını kapatıyorsa → ✕
+      const killers = all.filter(c => cand(c) && !g.cells.includes(c) && g.cand.every(j => attacks(c, j)));
+      if (killers.length) smart.push({ kind: 'x', targets: killers.map(i => ({ i, want: 'x' })), area: g.cells,
+        text: `Çerçeveli hücrelerden birine taç koyarsan ${g.label} taç için yer kalmaz. Bu yüzden onlara ✕ koy.` });
     }
-    // Zorunlu hamle yoksa: aday sayısı en az olan bölgeyi seç (eşitlikte rastgele).
-    const regs = open.filter(g => g.name === 'bölgede');
+
+    // 4) Taçların kapattığı ama henüz ✕ konmamış hücreler
+    const tidy = [];
+    for (const q of info.queens) {
+      const t = all.filter(i => i !== q && attacks(q, i) && displayed(i, info) === EMPTY);
+      if (t.length) tidy.push({ kind: 'x', targets: t.map(i => ({ i, want: 'x' })), area: [q],
+        text: 'Bir taç kendi satırını, sütununu, renk bölgesini ve çevresindeki 8 hücreyi kapatır. Vurgulanan tacın kapattığı çerçeveli hücrelere ✕ koy.' });
+    }
+
+    // Seçim: ✕ ve taç ipuçlarını sırayla dönüşümlü ver.
+    if (smart.length && forced.length) return lastHintKind === 'x' ? pick(forced) : pick(smart);
+    if (smart.length) return pick(smart);
+    if (forced.length) return pick(forced);
+    if (tidy.length) return tidy[0];
+
+    // Kesin çıkarım yoksa: en dar bölgenin tacını göster.
+    const regs = open.filter(g => g.type === 'region');
     const pool = regs.length ? regs : open;
     const min = Math.min(...pool.map(g => g.cand.length || Infinity));
-    const best = pool.filter(g => (g.cand.length || Infinity) === min);
-    const g = best[Math.floor(Math.random() * best.length)];
-    return { cell: g.target, set: QUEEN, group: g.cells,
-      text: `Bu ${g.name} tacın yeri burası.` };
+    const g = pick(pool.filter(x => (x.cand.length || Infinity) === min));
+    return { kind: 'q', targets: [{ i: g.cells.find(isSol), want: 'q' }], area: g.cells,
+      text: 'Şu an kesin bir çıkarım yok. Vurgulanan bölgenin tacı çerçeveli hücrede: oraya taç koy.' };
   }
-
-  let hintMsgTimer = null;
-  function showHint(h) {
-    for (const i of h.group) {
-      const el = cells[i];
-      el.classList.remove('hint', 'hint-area'); void el.offsetWidth;
-      el.classList.add(i === h.cell ? 'hint' : 'hint-area');
-    }
-    const msg = $('hintMsg');
-    msg.textContent = '💡 ' + h.text;
-    msg.hidden = false;
-    clearTimeout(hintMsgTimer);
-    hintMsgTimer = setTimeout(() => { msg.hidden = true; }, 6000);
-  }
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
   function updateHintBtn() {
     const btn = $('hintBtn');

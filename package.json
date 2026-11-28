@@ -5,6 +5,7 @@
   "description": "Bölgesel kraliçe mantık bulmacası",
   "scripts": {
     "test": "node test/generator.test.js",
-    "test:e2e": "node test/e2e.js"
+    "test:e2e": "node test/e2e.js",
+    "test:hints": "node test/hints.e2e.js"
   }
 }

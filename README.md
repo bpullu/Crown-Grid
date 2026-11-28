@@ -12,7 +12,7 @@ Tarayıcıda oynanan bölgesel kraliçe mantık bulmacası ("Star Battle" ailesi
 - **Serbest mod**: 5×5'ten 10×10'a kadar sınırsız yeni bulmaca.
 - Her bulmacanın **tek çözümü** vardır (üretici bunu çözücüyle doğrular).
 - 1 dokunuş ✕, 2 dokunuş taç, 3 dokunuş temizle; sürükleyerek toplu ✕.
-- Anlık çakışma gösterimi, otomatik ✕ seçeneği, geri al, temizle, açıklamalı ipucu (önce hataları gösterir, sonra mantıksal adım önerir; ipuçları arası 15 sn bekleme).
+- Anlık çakışma gösterimi, otomatik ✕ seçeneği, geri al, temizle, açıklamalı ipucu: tahtayı değiştirmez, ne yapılacağını vurgulayıp nedenini anlatır; bazen tacın yerini, bazen hangi hücrelere ✕ konacağını gösterir (ipuçları arası 15 sn bekleme).
 - Bulmaca çözülünce 3 sn sonra otomatik olarak yeni bulmaca açılır.
 - Mobilde çift dokunuşla yakınlaştırma kapalı.
 - Süre sayacı, boyuta göre en iyi süre, ilerleme kaydı, açık/koyu tema, mobil uyum.
@@ -28,6 +28,7 @@ python3 -m http.server 8000   # http://localhost:8000
 ```bash
 npm test            # üretici/çözücü testleri (Node)
 npm run test:e2e    # tarayıcı testleri (Playwright gerekir)
+npm run test:hints  # yalnızca ipuçlarıyla bulmaca çözme testi
 ```
 
 ## Dosyalar
