@@ -33,6 +33,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+button, select, label, .cell { touch-action: manipulation; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -107,6 +109,7 @@ select { background: var(--surface); border: 1px solid var(--thin); border-radiu
 .win-card { background: var(--surface); padding: 24px 22px; border-radius: 16px; text-align: center; box-shadow: var(--shadow); width: min(86%, 320px); }
 .win-card h2 { margin: 6px 0; }
 .win-card p { margin: 0 0 16px; color: var(--muted); }
+.win-card .win-next { font-size: 0.9rem; margin-top: -8px; }
 .win-icon { width: 48px; height: 48px; color: var(--accent); }
 .win-actions { display: flex; flex-direction: column; gap: 8px; }
 @keyframes fade { from { opacity: 0; } }
@@ -116,6 +119,7 @@ select { background: var(--surface); border: 1px solid var(--thin); border-radiu
 .btn.small { padding: 6px 12px; }
 .btn.ghost { background: var(--surface); color: var(--text); border: 1px solid var(--thin); }
 .btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 
 .toggle { display: flex; gap: 8px; align-items: center; margin: 14px 2px; color: var(--muted); font-size: 0.92rem; cursor: pointer; }
 .toggle input { accent-color: var(--accent); width: 18px; height: 18px; }
