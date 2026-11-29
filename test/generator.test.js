@@ -1,10 +1,12 @@
 const assert = require('assert');
-const { generate, solve } = require('../js/generator.js');
+const { generate, solve, minRegionSize } = require('../js/generator.js');
 
 function checkPuzzle(p) {
   const n = p.size;
   assert.strictEqual(p.regions.length, n * n);
   assert.strictEqual(new Set(p.regions).size, n, 'N bölge olmalı');
+  const sizes = new Array(n).fill(0); p.regions.forEach(r => sizes[r]++);
+  assert(Math.min(...sizes) >= minRegionSize(n), `bölgeler en az ${minRegionSize(n)} hücre olmalı: ${sizes}`);
   const sols = solve(n, p.regions, 2);
   assert.strictEqual(sols.length, 1, 'tek çözüm olmalı');
   const s = p.solution;
